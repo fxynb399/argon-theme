@@ -62,7 +62,7 @@
 <?php
 	$cardradius = get_option('argon_card_radius');
 	if ($cardradius == ""){
-		$cardradius = "4";
+		$cardradius = "12";
 	}
 	$cardradius_origin = $cardradius;
 	if (isset($_COOKIE["argon_card_radius"]) && $_COOKIE["argon_card_radius"] != ""){
@@ -71,11 +71,7 @@
 ?>
 <head>
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
-	<?php if (get_option('argon_enable_mobile_scale') != 'true'){ ?>
-		<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-	<?php }else{ ?>
-		<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
-	<?php } ?>
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
 	<meta property="og:site_name" content="<?php echo get_bloginfo('name');?>">
 	<meta property="og:title" content="<?php echo wp_get_document_title();?>">
 	<meta property="og:type" content="article">
@@ -119,6 +115,15 @@
 	<?php
 		wp_enqueue_style("argon_css_merged", $GLOBALS['assets_path'] . "/assets/argon_css_merged.css", null, $GLOBALS['theme_version']);
 		wp_enqueue_style("style", $GLOBALS['assets_path'] . "/style.css", null, $GLOBALS['theme_version']);
+		wp_enqueue_style("argon_modern_ui", $GLOBALS['assets_path'] . "/assets/css/argon-modern-ui.css", array("style"), $GLOBALS['theme_version']);
+		if (get_option('argon_math_render') == 'katex') {
+			$katex_cdn = get_option('argon_katex_cdn_url') == '' ? '//cdn.jsdelivr.net/npm/katex@0.11.1/dist/' : get_option('argon_katex_cdn_url');
+			wp_enqueue_style("argon_katex_css", $katex_cdn . "katex.min.css", null, $GLOBALS['theme_version']);
+		}
+		if (get_option('argon_enable_code_highlight') == 'true') {
+			$code_theme = get_option('argon_code_theme') == '' ? 'vs2015' : get_option('argon_code_theme');
+			wp_enqueue_style("argon_highlight_css", $GLOBALS['assets_path'] . "/assets/vendor/highlight/styles/" . $code_theme . ".css", null, $GLOBALS['theme_version']);
+		}
 		if (get_option('argon_disable_googlefont') != 'true') {wp_enqueue_style("googlefont", "//fonts.googleapis.com/css?family=Open+Sans:300,400,600,700|Noto+Serif+SC:300,600&display=swap");}
 		wp_enqueue_script("argon_js_merged", $GLOBALS['assets_path'] . "/assets/argon_js_merged.js", null, $GLOBALS['theme_version']);
 		wp_enqueue_script("argonjs", $GLOBALS['assets_path'] . "/assets/js/argon.min.js", null, $GLOBALS['theme_version']);
@@ -323,43 +328,51 @@
 								if ($depth == 0){
 									$output .= "\n$indent<div class=\"dropdown-menu\">\n";
 								}else{
-									$output .= "\n$indent<div class=\"dropdown-group-panel\">\n";
+									$output .= "\n$indent<div class=\"dropdown-group-panel\"><div class=\"dropdown-group-panel-inner\">\n";
 								}
 							}
 							public function end_lvl( &$output, $depth = 0, $args = array() ) {
 								$indent = str_repeat("\t", $depth);
-								$output .= "\n$indent</div>\n";
+								if ($depth == 0){
+									$output .= "\n$indent</div>\n";
+								}else{
+									$output .= "\n$indent</div></div>\n";
+								}
 							}
 							public function start_el( &$output, $object, $depth = 0, $args = array(), $current_object_id = 0 ) {
+								$item_url = esc_url($object -> url);
+								$item_title = esc_html($object -> title);
+								$item_desc = esc_attr($object -> description);
+								$item_target = esc_attr($object -> target);
 								if ($depth == 0){
 									if ($args -> walker -> has_children == 1){
 										$output .= "\n
 										<li class='nav-item dropdown'>
-											<a href='" . $object -> url . "' class='nav-link' data-toggle='dropdown' no-pjax onclick='return false;' title='" . $object -> description . "'>
+											<a href='" . $item_url . "' class='nav-link' data-toggle='dropdown' role='button' aria-haspopup='true' aria-expanded='false' no-pjax title='" . $item_desc . "'>
 										  		<i class='ni ni-book-bookmark d-lg-none'></i>
-												<span class='nav-link-inner--text'>" . $object -> title . "</span>
+												<span class='nav-link-inner--text'>" . $item_title . "</span>
 										  </a>";
 									}else{
 										$output .= "\n
 										<li class='nav-item'>
-											<a href='" . $object -> url . "' class='nav-link' target='" . $object -> target . "' title='" . $object -> description . "'>
+											<a href='" . $item_url . "' class='nav-link' target='" . $item_target . "' title='" . $item_desc . "'>
 										  		<i class='ni ni-book-bookmark d-lg-none'></i>
-												<span class='nav-link-inner--text'>" . $object -> title . "</span>
+												<span class='nav-link-inner--text'>" . $item_title . "</span>
 										  </a>";
 									}
 								}else if ($depth == 1){
 									if ($args -> walker -> has_children == 1){
 										/* 三级菜单：二级渲染为可折叠分组标题（原版此处无 has_children 分支，三级子项直接丢失） */
 										$output .= "\n<div class='dropdown-group'>
-											<a href='" . $object -> url . "' class='dropdown-item dropdown-group-toggle' no-pjax onclick='return false;' title='" . $object -> description . "'>" . $object -> title . "
-												<i class='fa fa-angle-down dropdown-group-caret'></i>
+											<a href='" . $item_url . "' class='dropdown-item dropdown-group-toggle' role='button' aria-expanded='false' no-pjax title='" . $item_desc . "'>" . $item_title . "
+												<i class='fa fa-angle-down dropdown-group-caret' aria-hidden='true'></i>
 											</a>";
 									}else{
-										$output .= "<a href='" . $object -> url . "' class='dropdown-item' target='" . $object -> target . "' title='" . $object -> description . "'>" . $object -> title . "</a>";
+										$output .= "<a href='" . $item_url . "' class='dropdown-item' target='" . $item_target . "' title='" . $item_desc . "'>" . $item_title . "</a>";
 									}
 								}else{
 									/* 三级及更深：平铺为分组内子项 */
-									$output .= "<a href='" . $object -> url . "' class='dropdown-item dropdown-group-item' target='" . $object -> target . "' title='" . $object -> description . "'>" . $object -> title . "</a>";
+									$output .= "<a href='" . $item_url . "' class='dropdown-item dropdown-group-item' target='" . $item_target . "' title='" . $item_desc . "'>" . $item_title . "</a>";
 								}
 							}
 							public function end_el( &$output, $object, $depth = 0, $args = array(), $current_object_id = 0 ) {
@@ -397,7 +410,7 @@
 				</div>
 				<div id="navbar_menu_mask" data-toggle="collapse" data-target="#navbar_global"></div>
 				<button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbar_global" aria-controls="navbar_global" aria-expanded="false" aria-label="Toggle navigation">
-					<span class="navbar-toggler-icon navbar-toggler-searcg-icon"></span>
+					<span class="navbar-toggler-icon navbar-toggler-search-icon"></span>
 				</button>
 			</div>
 		</nav>
